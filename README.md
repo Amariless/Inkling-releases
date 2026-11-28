@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Amariless/Inkling-releases/releases/download/v1.0.1/Inkling-1.0.1-Windows-Setup.exe"><img src="https://img.shields.io/badge/Windows-Installer_.exe-17161c?style=for-the-badge&labelColor=4f7cff&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjRIMHpNMTEgMS44IDI0IDB2MTEuM0gxMXpNMCAxMi42aDkuOFYyMkwwIDIwLjZ6TTExIDEyLjZoMTNWMjRsLTEzLTEuOHoiLz48L3N2Zz4=" alt="Download for Windows"></a>
-  <a href="https://github.com/Amariless/Inkling-releases/releases/download/v1.0.1/Inkling-1.0.1-Linux-x86_64.AppImage"><img src="https://img.shields.io/badge/Linux-AppImage-17161c?style=for-the-badge&labelColor=4f7cff&logo=linux&logoColor=white" alt="Download for Linux"></a>
+  <a href="https://github.com/Amariless/Inkling-releases/releases/download/v1.1.1/Inkling-1.1.1-Windows-Setup.exe"><img src="https://img.shields.io/badge/Windows-Installer_.exe-17161c?style=for-the-badge&labelColor=4f7cff&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjRIMHpNMTEgMS44IDI0IDB2MTEuM0gxMXpNMCAxMi42aDkuOFYyMkwwIDIwLjZ6TTExIDEyLjZoMTNWMjRsLTEzLTEuOHoiLz48L3N2Zz4=" alt="Download for Windows"></a>
+  <a href="https://github.com/Amariless/Inkling-releases/releases/download/v1.1.1/Inkling-1.1.1-Linux-x86_64.AppImage"><img src="https://img.shields.io/badge/Linux-AppImage-17161c?style=for-the-badge&labelColor=4f7cff&logo=linux&logoColor=white" alt="Download for Linux"></a>
 </p>
 
 <p align="center">
@@ -113,9 +113,9 @@ Changed your mind? <kbd>Ctrl</kbd>+<kbd>Z</kbd> turns the formatting back into p
 
 | System | Download | Notes |
 |---|---|---|
-| **Windows** | [Installer (.exe)](https://github.com/Amariless/Inkling-releases/releases/download/v1.0.1/Inkling-1.0.1-Windows-Setup.exe) | Windows 10 or 11. If SmartScreen shows up, choose *More info → Run anyway*. The installer isn't signed with a paid certificate. |
-| **Windows, portable** | [Zip](https://github.com/Amariless/Inkling-releases/releases/download/v1.0.1/Inkling-1.0.1-Windows-portable.zip) | Nothing to install. Put an empty file named `portable` next to `inkling.exe` and your notes are saved in that same folder. |
-| **Linux** | [AppImage](https://github.com/Amariless/Inkling-releases/releases/download/v1.0.1/Inkling-1.0.1-Linux-x86_64.AppImage) | 64-bit PCs. Make it executable (`chmod +x`) and open it. |
+| **Windows** | [Installer (.exe)](https://github.com/Amariless/Inkling-releases/releases/download/v1.1.1/Inkling-1.1.1-Windows-Setup.exe) | Windows 10 or 11. If SmartScreen shows up, choose *More info → Run anyway*. The installer isn't signed with a paid certificate. |
+| **Windows, portable** | [Zip](https://github.com/Amariless/Inkling-releases/releases/download/v1.1.1/Inkling-1.1.1-Windows-portable.zip) | Nothing to install. Put an empty file named `portable` next to `inkling.exe` and your notes are saved in that same folder. |
+| **Linux** | [AppImage](https://github.com/Amariless/Inkling-releases/releases/download/v1.1.1/Inkling-1.1.1-Linux-x86_64.AppImage) | 64-bit PCs. Make it executable (`chmod +x`) and open it. |
 
 There's no macOS version yet. Older versions and release notes are on the [Releases](https://github.com/Amariless/Inkling-releases/releases) page.
 
