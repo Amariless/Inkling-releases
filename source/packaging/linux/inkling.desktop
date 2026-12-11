@@ -1,0 +1,42 @@
+[Desktop Entry]
+Type=Application
+Name=Inkling
+GenericName=Text Editor
+GenericName[es]=Editor de texto
+GenericName[pt]=Editor de texto
+GenericName[pt_BR]=Editor de texto
+GenericName[fr]=Éditeur de texte
+GenericName[de]=Texteditor
+GenericName[it]=Editor di testo
+Comment=Fast, tabbed notepad that never loses what you write
+Comment[es]=Bloc de notas rápido, con pestañas, que nunca pierde lo que escribes
+Comment[pt]=Bloco de notas rápido, com abas, que nunca perde o que você escreve
+Comment[pt_BR]=Bloco de notas rápido, com abas, que nunca perde o que você escreve
+Comment[fr]=Bloc-notes rapide, à onglets, qui ne perd jamais ce que vous écrivez
+Comment[de]=Schneller Notizblock mit Tabs, der nie verliert, was Sie schreiben
+Comment[it]=Blocco note veloce, a schede, che non perde mai quello che scrivi
+Exec=inkling %F
+Icon=inkling
+Terminal=false
+StartupNotify=true
+StartupWMClass=inkling
+Categories=Utility;TextEditor;Qt;
+MimeType=text/plain;text/markdown;text/x-markdown;text/x-log;
+Keywords=notes;notepad;markdown;text;editor;
+Keywords[es]=notas;bloc;markdown;texto;editor;
+Keywords[pt]=notas;bloco;markdown;texto;editor;
+Keywords[pt_BR]=notas;bloco;markdown;texto;editor;
+Keywords[fr]=notes;bloc-notes;markdown;texte;éditeur;
+Keywords[de]=Notizen;Notizblock;Markdown;Text;Editor;
+Keywords[it]=note;blocco note;markdown;testo;editor;
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New window
+Name[es]=Nueva ventana
+Name[pt]=Nova janela
+Name[pt_BR]=Nova janela
+Name[fr]=Nouvelle fenêtre
+Name[de]=Neues Fenster
+Name[it]=Nuova finestra
+Exec=inkling --new-window

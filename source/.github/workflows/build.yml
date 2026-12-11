@@ -1,0 +1,70 @@
+name: build
+
+on:
+  push:
+    branches: ['**'] # tags go through release.yml
+  pull_request:
+  workflow_dispatch:
+
+env:
+  QT_VERSION: '6.12.1'
+  # See release.yml: the released aqtinstall cannot install Qt 6.11+ for Windows.
+  AQT_SOURCE: 'git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4'
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04   # old glibc => the AppImage runs on more distros
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: bash packaging/linux/container-deps.sh
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: 'qtwaylandcompositor qtimageformats'
+          aqtsource: ${{ env.AQT_SOURCE }}
+          setup-python: false
+          install-deps: false   # container-deps.sh installed them (no sudo in the container)
+          cache: true
+      - name: Translations are complete
+        run: python3 tools/check_translations.py
+      - name: Build and test
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DINKLING_TESTS=ON
+          cmake --build build
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+      - name: AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: WORK=$PWD/build-appimage packaging/linux/build-appimage.sh
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true  # the storage quota must not fail a good build
+        with:
+          name: Inkling-linux-AppImage
+          path: build-appimage/*.AppImage
+          retention-days: 3
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: 'win64_msvc2022_64'
+          modules: 'qtimageformats'
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+      - name: Build
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          .\packaging\windows\build-windows.ps1 -QtDir "$env:QT_ROOT_DIR"
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true  # the storage quota must not fail a good build
+        with:
+          name: Inkling-windows
+          path: dist/
+          retention-days: 3

@@ -1,0 +1,65 @@
+# Local build and install:
+#   flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.amariless.Inkling.yml
+# Single-file bundle (what the release offers):
+#   flatpak-builder --repo=repo --force-clean build-flatpak packaging/flatpak/io.github.amariless.Inkling.yml
+#   flatpak build-bundle repo Inkling.flatpak io.github.amariless.Inkling \
+#       --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+app-id: io.github.amariless.Inkling
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: inkling
+rename-desktop-file: inkling.desktop
+rename-icon: inkling
+rename-appdata-file: inkling.metainfo.xml
+finish-args:
+  - --share=ipc
+  - --share=network            # update notice and images from the web
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home          # open and save notes anywhere, like a notepad
+  - --filesystem=/run/media
+  - --filesystem=/media
+  - --talk-name=org.freedesktop.FileManager1
+  # Until 1.2 the app was dev.inkling.Inkling: on its first start Inkling copies
+  # the notes and settings from there (Flatpak only moves data on a rename in a
+  # repository, not when a bundle is installed).
+  - --filesystem=~/.var/app/dev.inkling.Inkling:ro
+modules:
+  - name: hunspell
+    buildsystem: autotools
+    config-opts:
+      - --disable-static
+      - --without-ui
+      - --without-readline
+    cleanup:
+      - /bin
+      - /include
+      - /lib/pkgconfig
+      - /share/man
+      - '*.la'
+    sources:
+      - type: archive
+        url: https://github.com/hunspell/hunspell/releases/download/v1.7.2/hunspell-1.7.2.tar.gz
+        sha256: 11ddfa39afe28c28539fe65fc4f1592d410c1e9b6dd7d8a91ca25d85e9ec65b8
+
+  - name: inkling
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+    # The dictionaries are downloaded while building (the same ones as the
+    # AppImage and Windows builds).
+    build-options:
+      build-args:
+        - --share=network
+    post-install:
+      - packaging/fetch-dictionaries.sh /app/share/inkling/dictionaries
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - build
+          - build-appimage
+          - build-flatpak
+          - .flatpak-builder

@@ -1,0 +1,10 @@
+<RCC>
+  <qresource prefix="/">
+    <file>icons/inkling-16.png</file>
+    <file>icons/inkling-32.png</file>
+    <file>icons/inkling-48.png</file>
+    <file>icons/inkling-64.png</file>
+    <file>icons/inkling-128.png</file>
+    <file>icons/inkling-256.png</file>
+  </qresource>
+</RCC>

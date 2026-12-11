@@ -1,0 +1,45 @@
+# Maintainer: Amariless <179225926+Amariless@users.noreply.github.com>
+# AUR package "inkling-bin": the released AppImage, unpacked into /opt (no
+# FUSE needed). packaging/linux/PKGBUILD builds from source instead.
+pkgname=inkling-bin
+pkgver=1.3.0
+pkgrel=1
+pkgdesc="Fast, tabbed notepad for Markdown and plain text that never loses what you write"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Amariless/Inkling-releases"
+license=('MIT')
+depends=('glibc' 'hicolor-icon-theme')
+optdepends=('hunspell-en_us: spell checking in English'
+            'hunspell-es_any: spell checking in Spanish'
+            'pandoc: export to Word, OpenDocument, EPUB and LaTeX')
+provides=('inkling')
+conflicts=('inkling')
+options=('!strip' '!debug')
+_base="https://github.com/Amariless/Inkling-releases/releases/download/v${pkgver}"
+source=("LICENSE-${pkgver}::https://raw.githubusercontent.com/Amariless/Inkling-releases/v${pkgver}/LICENSE")
+source_x86_64=("Inkling-${pkgver}-x86_64.AppImage::${_base}/Inkling-${pkgver}-Linux-x86_64.AppImage")
+source_aarch64=("Inkling-${pkgver}-aarch64.AppImage::${_base}/Inkling-${pkgver}-Linux-aarch64.AppImage")
+noextract=("Inkling-${pkgver}-x86_64.AppImage" "Inkling-${pkgver}-aarch64.AppImage")
+sha256sums=('SKIP')
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+prepare() {
+    chmod +x "Inkling-${pkgver}-${CARCH}.AppImage"
+    rm -rf squashfs-root
+    "./Inkling-${pkgver}-${CARCH}.AppImage" --appimage-extract >/dev/null
+}
+
+package() {
+    install -d "$pkgdir/opt/inkling" "$pkgdir/usr/bin"
+    cp -a squashfs-root/. "$pkgdir/opt/inkling/"
+    chmod -R a+rX "$pkgdir/opt/inkling"
+    ln -s /opt/inkling/AppRun "$pkgdir/usr/bin/inkling"
+    install -Dm644 squashfs-root/usr/share/applications/inkling.desktop "$pkgdir/usr/share/applications/inkling.desktop"
+    install -Dm644 squashfs-root/usr/share/metainfo/inkling.metainfo.xml "$pkgdir/usr/share/metainfo/inkling.metainfo.xml"
+    for size in 16 32 48 64 128 256 512; do
+        icon="squashfs-root/usr/share/icons/hicolor/${size}x${size}/apps/inkling.png"
+        [ -f "$icon" ] && install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/inkling.png"
+    done
+    install -Dm644 "LICENSE-${pkgver}" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

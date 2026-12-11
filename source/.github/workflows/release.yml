@@ -1,0 +1,405 @@
+name: Release
+
+# Builds Inkling for Linux (AppImage, .deb, .rpm, Flatpak) and Windows (installer + portable zip)
+# and publishes them in the PUBLIC repo Amariless/Inkling-releases; the source
+# stays here, private. Runs when a v* tag is pushed:
+#   git tag -a v1.2.6 -m "Notes for this version" && git push origin v1.2.6
+# The tag message becomes the release notes. It can also be run by hand from
+# the Actions tab (that only builds, it publishes nothing).
+#
+# Each build is attached to a draft release of the same tag in this private
+# repo (release files do not use the Actions artifact quota); the publish job
+# copies them from there and then deletes the draft, so nothing piles up here.
+# Without the token below, publish by hand the same way:
+#   gh release download vX --repo Amariless/Inkling -D out
+#   (cd out && sha256sum * > SHA256SUMS.txt)
+#   gh release create vX out/* --repo Amariless/Inkling-releases --notes-file notes.md
+#   gh release delete vX --repo Amariless/Inkling --yes
+#
+# Secret (Settings → Secrets and variables → Actions):
+#   RELEASES_TOKEN  fine-grained PAT with "Contents: read & write" on
+#                   Amariless/Inkling-releases. The normal GITHUB_TOKEN cannot
+#                   write to another repo. Without it the builds stay as
+#                   artifacts of the run.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  QT_VERSION: '6.12.1'
+  # aqtinstall from source, at a fixed commit: the released 3.3.0 cannot read
+  # the layout Qt uses for Windows since 6.11.
+  AQT_SOURCE: 'git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4'
+
+jobs:
+  # One draft for every job to attach to (created here so two jobs never
+  # each create their own).
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "Inkling ${TAG#v}" --notes "Builds of $TAG"
+
+  linux:
+    needs: draft
+    # Built inside Ubuntu 22.04: its older glibc lets the AppImage run on
+    # practically any distribution from the last years. (GitHub's own 22.04
+    # machines go away in 2027; the image stays.)
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    steps:
+      - uses: actions/checkout@v4   # without git in the image it downloads a copy, which is enough
+
+      - name: System dependencies
+        run: bash packaging/linux/container-deps.sh
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtwaylandcompositor qtimageformats   # WebP, TIFF… images in notes
+          aqtsource: ${{ env.AQT_SOURCE }}
+          setup-python: false
+          install-deps: false   # container-deps.sh installed them (no sudo in the container)
+          cache: true
+
+      # Only the collation data Inkling uses (30 MB less in the AppImage);
+      # before the tests, so they run on it.
+      - name: Slim ICU
+        run: packaging/linux/slim-icu.sh "$QT_ROOT_DIR/lib"
+
+      - name: Tests
+        run: |
+          cmake -S . -B build-tests -G Ninja -DINKLING_TESTS=ON -DINKLING_LTO=OFF
+          cmake --build build-tests
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build-tests --output-on-failure
+
+      - name: AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          WORK: ${{ github.workspace }}/build-appimage
+        run: |
+          export VERSION=$(grep -oP 'project\(Inkling VERSION \K[0-9.]+' CMakeLists.txt)
+          packaging/linux/build-appimage.sh
+          mkdir -p out
+          NAME="Inkling-$VERSION-Linux-x86_64.AppImage"
+          mv "build-appimage/$NAME" out/
+          # The .zsync lets AppImageUpdate (and AppImageLauncher) fetch only what changed.
+          if [ -f "build-appimage/$NAME.zsync" ]; then mv "build-appimage/$NAME.zsync" out/
+          else (cd out && zsyncmake -u "$NAME" -o "$NAME.zsync" "$NAME"); fi
+
+      - name: Attach to the draft release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true  # the storage quota must not fail a good build
+        if: github.ref_type != 'tag'
+        with:
+          name: inkling-linux
+          if-no-files-found: error
+          retention-days: 3
+          path: out/*
+
+  # ARM64 AppImage (Raspberry Pi 4/5, ARM laptops and servers). GitHub's ARM
+  # machines are only free for public repositories, so this one runs under
+  # emulation: slow, and allowed to fail without holding back the release.
+  linux-arm64:
+    needs: draft
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Qt for ARM64
+        run: |
+          pip install --quiet "aqtinstall @ $AQT_SOURCE"
+          aqt install-qt linux_arm64 desktop "$QT_VERSION" linux_gcc_arm64 -O "$PWD/qt" -m qtwaylandcompositor qtimageformats
+      - name: AppImage (emulated ARM64 Ubuntu 24.04, whose glibc Qt's ARM64 build needs)
+        run: |
+          VERSION=$(grep -oP 'project\(Inkling VERSION \K[0-9.]+' CMakeLists.txt)
+          QT="/src/qt/$QT_VERSION/gcc_arm64"
+          docker run --rm --platform linux/arm64 -v "$PWD:/src" -w /src -e VERSION="$VERSION" -e APPIMAGE_EXTRACT_AND_RUN=1 \
+            ubuntu:24.04 bash -c "bash packaging/linux/container-deps.sh && export PATH=$QT/bin:\$PATH CMAKE_PREFIX_PATH=$QT && \
+              WORK=/src/build-appimage packaging/linux/build-appimage.sh"
+          mkdir -p out
+          NAME="Inkling-$VERSION-Linux-aarch64.AppImage"
+          sudo mv "build-appimage/$NAME" out/
+          if [ -f "build-appimage/$NAME.zsync" ]; then sudo mv "build-appimage/$NAME.zsync" out/
+          else sudo apt-get install -y zsync && (cd out && sudo zsyncmake -u "$NAME" -o "$NAME.zsync" "$NAME"); fi
+      - name: Attach to the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        if: github.ref_type != 'tag'
+        with:
+          name: inkling-linux-arm64
+          retention-days: 3
+          path: out/*
+
+  # Windows on ARM (Snapdragon laptops), cross-built on an x64 machine.
+  windows-arm64:
+    needs: draft
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_arm64_cross_compiled
+          autodesktop: true   # the x64 Qt, whose tools run during the build
+          modules: qtimageformats
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+
+      # After installing Qt: with the ARM64 compiler set up, pip would build
+      # aqtinstall's parts for the wrong processor.
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64_arm64
+
+      - name: Tools
+        run: choco install ninja innosetup -y --no-progress
+
+      - name: Hunspell
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install hunspell:arm64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg failed" }
+
+      - name: Build and package
+        shell: pwsh
+        run: |
+          $hostQt = Resolve-Path "$env:QT_ROOT_DIR\..\msvc2022_64"
+          .\packaging\windows\build-windows.ps1 -Arch arm64 -QtDir $env:QT_ROOT_DIR -QtHostDir $hostQt `
+            -HunspellDir "$env:VCPKG_INSTALLATION_ROOT\installed\arm64-windows"
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(Inkling VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force out | Out-Null
+          Move-Item "dist\Inkling-Setup-$version-arm64.exe" "out\Inkling-$version-Windows-ARM64-Setup.exe"
+          Compress-Archive -Path dist\Inkling -DestinationPath "out\Inkling-$version-Windows-ARM64-portable.zip"
+
+      - name: Attach to the draft release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        if: github.ref_type != 'tag'
+        with:
+          name: inkling-windows-arm64
+          retention-days: 3
+          path: out/*
+
+  windows:
+    needs: draft
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          modules: qtimageformats
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+
+      - name: Tools
+        run: choco install ninja innosetup -y --no-progress
+
+      - name: Hunspell
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install hunspell:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg failed" }
+
+      - name: Build and package
+        shell: pwsh
+        run: |
+          .\packaging\windows\build-windows.ps1 -QtDir $env:QT_ROOT_DIR -HunspellDir "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows"
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(Inkling VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force out | Out-Null
+          Move-Item "dist\Inkling-Setup-$version.exe" "out\Inkling-$version-Windows-Setup.exe"
+          Compress-Archive -Path dist\Inkling -DestinationPath "out\Inkling-$version-Windows-portable.zip"
+
+      - name: Attach to the draft release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true  # the storage quota must not fail a good build
+        if: github.ref_type != 'tag'
+        with:
+          name: inkling-windows
+          if-no-files-found: error
+          retention-days: 3
+          path: out/*
+
+  # Native packages, built on the distribution they are for: Debian 13 (also
+  # Ubuntu 25.04 and later) and Fedora. Runs after the Linux job so the draft
+  # release already exists.
+  packages:
+    needs: linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:trixie
+            kind: deb
+          - image: fedora:44
+            kind: rpm
+    container: ${{ matrix.image }}
+    steps:
+      - name: Tools
+        run: |
+          if [ "${{ matrix.kind }}" = deb ]; then
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y cmake ninja-build g++ qt6-base-dev \
+              libhunspell-dev pkg-config dpkg-dev file gh
+          else
+            dnf -y install cmake ninja-build gcc-c++ qt6-qtbase-devel hunspell-devel rpm-build \
+              pkgconf-pkg-config gh
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Build and package
+        run: |
+          VERSION=$(sed -n 's/^project(Inkling VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build
+          (cd build && cpack -G "$(echo ${{ matrix.kind }} | tr a-z A-Z)")
+          mkdir -p out
+          if [ "${{ matrix.kind }}" = deb ]; then
+            mv build/inkling_*.deb "out/Inkling-$VERSION-Debian-Ubuntu-amd64.deb"
+          else
+            mv build/inkling-*.rpm "out/Inkling-$VERSION-Fedora-x86_64.rpm"
+          fi
+
+      - name: Attach to the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true  # the storage quota must not fail a good build
+        if: github.ref_type != 'tag'
+        with:
+          name: inkling-${{ matrix.kind }}
+          if-no-files-found: error
+          retention-days: 3
+          path: out/*
+
+  # Single-file Flatpak bundle; the KDE runtime comes from Flathub on install.
+  flatpak:
+    needs: linux
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: echo "VERSION=$(sed -n 's/^project(Inkling VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_ENV"
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: packaging/flatpak/io.github.amariless.Inkling.yml
+          bundle: Inkling-${{ env.VERSION }}-Linux-x86_64.flatpak
+          upload-artifact: false
+          cache-key: flatpak-${{ github.sha }}
+      - name: Attach to the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          command -v gh >/dev/null || dnf -y install gh
+          gh release upload "$TAG" "Inkling-$VERSION-Linux-x86_64.flatpak" --repo "$GITHUB_REPOSITORY" --clobber
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true  # the storage quota must not fail a good build
+        if: github.ref_type != 'tag'
+        with:
+          name: inkling-flatpak
+          if-no-files-found: error
+          retention-days: 3
+          path: Inkling-*.flatpak
+
+  publish:
+    needs: [linux, windows, packages, flatpak, linux-arm64, windows-arm64]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - name: Warn when the publishing token is missing
+        if: env.RELEASES_TOKEN == ''
+        run: echo "::warning::RELEASES_TOKEN is missing — the builds are attached to the draft release in this repo but were NOT published."
+
+      - uses: actions/checkout@v4
+        if: env.RELEASES_TOKEN != ''
+        with:
+          fetch-depth: 0
+
+      - name: Fetch the builds
+        if: env.RELEASES_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -D out
+          (cd out && rm -f SHA256SUMS.txt && sha256sum * > SHA256SUMS.txt)
+
+      - name: Publish in the public repo
+        if: env.RELEASES_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          git tag -l --format='%(contents)' "$TAG" > notes.md
+          gh release create "$TAG" out/* --repo Amariless/Inkling-releases \
+            --title "Inkling ${TAG#v}" --notes-file notes.md
+
+      - name: Delete the draft (the files now live in the public release)
+        if: env.RELEASES_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes

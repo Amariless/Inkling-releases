@@ -1,0 +1,13 @@
+build*/
+dist/
+*.AppImage
+.flatpak-builder/
+CMakeLists.txt.user
+*.pkg.tar.zst
+packaging/linux/src/
+packaging/linux/pkg/
+# Folder icon for the file manager, not part of the app
+desktop.ini
+.directory
+notes.ico
+notes.png

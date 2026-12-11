@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>inkling</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Inkling</name>
+  <summary>Fast, tabbed notepad that never loses what you write</summary>
+  <summary xml:lang="es">Bloc de notas rápido, con pestañas, que nunca pierde lo que escribes</summary>
+  <summary xml:lang="pt_BR">Bloco de notas rápido, com abas, que nunca perde o que você escreve</summary>
+  <summary xml:lang="fr">Bloc-notes rapide, à onglets, qui ne perd jamais ce que vous écrivez</summary>
+  <summary xml:lang="de">Schneller Notizblock mit Tabs, der nie verliert, was Sie schreiben</summary>
+  <summary xml:lang="it">Blocco note veloce, a schede, che non perde mai quello che scrivi</summary>
+  <description>
+    <p>Inkling is a native notepad with tabs, Markdown formatting while you type,
+    tables, unlimited undo, version history and a session that survives restarts and power cuts.
+    Available in English, Spanish, Portuguese, French, German and Italian.</p>
+    <p xml:lang="es">Inkling es un bloc de notas nativo con pestañas, formato Markdown mientras escribes,
+    tablas, deshacer ilimitado, historial de versiones y una sesión que sobrevive a reinicios y apagones.</p>
+    <p xml:lang="pt_BR">O Inkling é um bloco de notas nativo com abas, formatação Markdown enquanto você digita,
+    tabelas, desfazer ilimitado, histórico de versões e uma sessão que sobrevive a reinícios e quedas de energia.</p>
+    <p xml:lang="fr">Inkling est un bloc-notes natif à onglets, avec mise en forme Markdown pendant la saisie,
+    tableaux, annulation illimitée, historique des versions et une session qui survit aux redémarrages et aux coupures de courant.</p>
+    <p xml:lang="de">Inkling ist ein nativer Notizblock mit Tabs, Markdown-Formatierung beim Tippen,
+    Tabellen, unbegrenztem Rückgängigmachen, Versionsverlauf und einer Sitzung, die Neustarts und Stromausfälle übersteht.</p>
+    <p xml:lang="it">Inkling è un blocco note nativo a schede, con formattazione Markdown mentre scrivi,
+    tabelle, annullamento illimitato, cronologia delle versioni e una sessione che sopravvive a riavvii e blackout.</p>
+  </description>
+  <url type="homepage">https://github.com/Amariless/Inkling-releases</url>
+  <url type="bugtracker">https://github.com/Amariless/Inkling-releases/issues</url>
+  <developer id="io.github.amariless"><name>Amariless</name></developer>
+  <launchable type="desktop-id">inkling.desktop</launchable>
+  <replaces><id>dev.inkling.Inkling</id></replaces>
+  <provides><binary>inkling</binary></provides>
+  <categories><category>Utility</category><category>TextEditor</category></categories>
+  <releases><release version="1.3.0" date="2026-12-11"/><release version="1.2.0" date="2026-12-08"/><release version="1.1.2" date="2026-12-04"/><release version="1.1.1" date="2026-11-28"/><release version="1.1.0" date="2026-11-12"/><release version="1.0.1" date="2026-11-11"/><release version="1.0.0" date="2026-11-02"/></releases>
+  <content_rating type="oars-1.1"/>
+</component>
